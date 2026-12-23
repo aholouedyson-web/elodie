@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-
-const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'admin123';
+import { createAdminSessionToken, verifyAdminCredentials, SESSION_COOKIE_NAME } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
     const { username, password } = await request.json();
 
-    if (username === ADMIN_USER && password === ADMIN_PASS) {
+    if (verifyAdminCredentials(username, password)) {
+      const token = createAdminSessionToken(username);
+      const isHttps = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https://');
       const cookieStore = await cookies();
-      cookieStore.set('admin_session', 'authenticated', {
+      cookieStore.set(SESSION_COOKIE_NAME, token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: isHttps,
         sameSite: 'lax',
         maxAge: 60 * 60 * 24 * 7, // 7 jours
         path: '/'

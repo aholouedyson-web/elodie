@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { addGalleryImage, deleteGalleryImage } from '@/lib/dataStore';
-import { cookies } from 'next/headers';
+import { isAdminAuthenticated } from '@/lib/auth';
 import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 
+const ALLOWED_IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'jfif', 'gif']);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 export async function POST(request: Request) {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 
@@ -25,10 +27,17 @@ export async function POST(request: Request) {
     const file = formData.get('file') as File | null;
 
     if (file && file.size > 0) {
+      if (file.size > MAX_IMAGE_BYTES) {
+        return NextResponse.json({ error: 'Fichier trop volumineux (max 10 Mo).' }, { status: 400 });
+      }
+      const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!ALLOWED_IMAGE_EXTS.has(rawExt) || !file.type.startsWith('image/')) {
+        return NextResponse.json({ error: 'Format image non autorisé (JPG, PNG, WEBP uniquement).' }, { status: 400 });
+      }
+      const fileExt = rawExt;
       // 1. Essai d'upload vers Supabase Storage 'gallery'
       if (isSupabaseAdminConfigured && supabaseAdmin) {
         try {
-          const fileExt = file.name.split('.').pop() || 'jpg';
           const cleanName = `photo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
           const arrayBuffer = await file.arrayBuffer();
           const buffer = Buffer.from(arrayBuffer);
@@ -55,7 +64,6 @@ export async function POST(request: Request) {
           fs.mkdirSync(uploadDir, { recursive: true });
         }
 
-        const fileExt = file.name.split('.').pop() || 'jpg';
         const cleanName = `photo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
         const filePath = path.join(uploadDir, cleanName);
 
@@ -91,8 +99,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 

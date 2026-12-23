@@ -66,21 +66,40 @@ export default function GalleryPage() {
     setActiveImageIndex(prev => (prev === filteredImages.length - 1 ? 0 : prev + 1));
   };
 
-  const handleUnlockPrivateAlbum = (e: React.FormEvent) => {
+  const handleUnlockPrivateAlbum = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePinAlbumId) return;
 
-    const album = albums.find(a => a.id === activePinAlbumId);
-    if (!album) return;
+    try {
+      const res = await fetch('/api/gallery/unlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ albumId: activePinAlbumId, pin: pinInput.trim() }),
+      });
 
-    const expectedPin = album.access_pin || '7788';
-    if (pinInput.trim() === expectedPin) {
+      const data = await res.json();
+      if (!res.ok) {
+        setPinError(data.error || 'Code secret incorrect. Veuillez vérifier auprès de moi.');
+        return;
+      }
+
+      if (Array.isArray(data.images)) {
+        setImages(prev => {
+          const existingIds = new Set(prev.map(i => i.id));
+          const merged = [...prev];
+          for (const img of data.images) {
+            if (!existingIds.has(img.id)) merged.push(img);
+          }
+          return merged;
+        });
+      }
+
       setUnlockedAlbums(prev => ({ ...prev, [activePinAlbumId]: true }));
       setPinError('');
       setPinInput('');
       setActivePinAlbumId(null);
-    } else {
-      setPinError('Code secret incorrect. Veuillez vérifier auprès de moi.');
+    } catch {
+      setPinError('Erreur lors de la vérification du code.');
     }
   };
 

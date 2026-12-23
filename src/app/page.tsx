@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { 
   getSiteSettings, 
   getPricing, 
+  getGalleryAlbums,
   getGalleryImages, 
   getTestimonials 
 } from '@/lib/dataStore';
@@ -18,10 +19,18 @@ import { formatEUR } from '@/lib/utils';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const settings = await getSiteSettings();
-  const pricingList = await getPricing();
-  const featuredImages = (await getGalleryImages()).slice(0, 4);
-  const testimonials = (await getTestimonials(true)).slice(0, 3);
+  const [settings, pricingList, albums, allImages, testimonials] = await Promise.all([
+    getSiteSettings(),
+    getPricing(),
+    getGalleryAlbums(),
+    getGalleryImages(),
+    getTestimonials(true),
+  ]);
+  const privateAlbumIds = new Set(albums.filter(a => a.is_private).map(a => a.id));
+  const featuredImages = allImages
+    .filter(img => !img.album_id || !privateAlbumIds.has(img.album_id))
+    .slice(0, 4);
+  const visibleTestimonials = testimonials.slice(0, 3);
 
   return (
     <div className="space-y-24 pb-20 bg-white">
@@ -237,7 +246,7 @@ export default async function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map((t) => (
+          {visibleTestimonials.map((t) => (
             <div
               key={t.id}
               className="p-6 rounded-2xl bg-white border border-rose-100 shadow-sm flex flex-col justify-between space-y-4"

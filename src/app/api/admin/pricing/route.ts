@@ -1,23 +1,30 @@
 import { NextResponse } from 'next/server';
 import { getPricing, savePricing } from '@/lib/dataStore';
-import { cookies } from 'next/headers';
+import { isAdminAuthenticated } from '@/lib/auth';
 import { PricingFormula } from '@/types';
 
 export async function POST(request: Request) {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 
   const body = await request.json();
+  const durationMinutes = Number(body.duration_minutes);
+  const priceEur = Number(body.price_eur);
+  const durationLabel = String(body.duration_label || '').trim();
+
+  if (!durationLabel || !Number.isFinite(durationMinutes) || durationMinutes <= 0 || !Number.isFinite(priceEur) || priceEur <= 0) {
+    return NextResponse.json({ error: 'Données tarifaires invalides.' }, { status: 400 });
+  }
+
   const currentPricing = await getPricing();
 
   const newFormula: PricingFormula = {
     id: `prc-${Date.now()}`,
-    duration_minutes: Number(body.duration_minutes),
-    duration_label: body.duration_label,
-    price_fcfa: Number(body.price_fcfa),
-    price_eur: Number(body.price_eur),
+    duration_minutes: durationMinutes,
+    duration_label: durationLabel,
+    price_fcfa: Number(body.price_fcfa) || Math.round(priceEur * 655.96),
+    price_eur: priceEur,
     is_popular: false,
     is_active: true,
     display_order: currentPricing.length + 1
@@ -30,8 +37,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 

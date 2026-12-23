@@ -12,5 +12,7 @@ export async function GET(
     return NextResponse.json({ error: 'Réservation introuvable.' }, { status: 404 });
   }
 
-  return NextResponse.json({ booking });
+  // Strip internal admin notes from public booking response
+  const { admin_notes: _ignored, ...publicBooking } = booking;
+  return NextResponse.json({ booking: publicBooking });
 }

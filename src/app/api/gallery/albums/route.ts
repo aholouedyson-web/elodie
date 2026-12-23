@@ -5,5 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const albums = await getGalleryAlbums();
-  return NextResponse.json(albums);
+  // Never expose access_pin to public clients
+  const sanitized = albums.map(({ access_pin: _pin, ...rest }) => rest);
+  return NextResponse.json(sanitized);
 }

@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { updateTestimonialApproval, deleteTestimonial } from '@/lib/dataStore';
-import { cookies } from 'next/headers';
+import { isAdminAuthenticated } from '@/lib/auth';
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 
@@ -22,8 +21,7 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 

@@ -9,12 +9,12 @@ import {
   getTestimonials,
   getSiteSettings,
 } from '@/lib/dataStore';
+import { isAdminAuthenticated } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+  if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
 
