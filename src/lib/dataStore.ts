@@ -235,8 +235,47 @@ export async function savePaymentMethods(methods: PaymentMethod[]): Promise<Paym
 export async function getBookings(): Promise<Booking[]> {
   if (isSupabaseAdminConfigured && supabaseAdmin) {
     try {
-      const { data } = await supabaseAdmin.from('bookings').select('*, payment_proofs(*)').order('created_at', { ascending: false });
-      if (data) return data;
+      const { data } = await supabaseAdmin
+        .from('bookings')
+        .select('*, payment_proofs(*)')
+        .order('created_at', { ascending: false });
+
+      if (data) {
+        const enriched = await Promise.all(
+          data.map(async (row: Booking & { payment_proofs?: PaymentProof[] }) => {
+            const proofs = Array.isArray(row.payment_proofs) ? row.payment_proofs : [];
+            const latestProof = proofs.length > 0 ? proofs[proofs.length - 1] : undefined;
+
+            if (latestProof && latestProof.receipt_file_url) {
+              const marker = '/payment-proofs/';
+              const idx = latestProof.receipt_file_url.indexOf(marker);
+              const storagePath = idx !== -1
+                ? latestProof.receipt_file_url.slice(idx + marker.length).split('?')[0]
+                : (!latestProof.receipt_file_url.startsWith('/') && !latestProof.receipt_file_url.startsWith('http')
+                  ? latestProof.receipt_file_url
+                  : null);
+
+              if (storagePath && supabaseAdmin) {
+                try {
+                  const { data: signed } = await supabaseAdmin.storage
+                    .from('payment-proofs')
+                    .createSignedUrl(storagePath, 3600);
+                  if (signed?.signedUrl) {
+                    latestProof.receipt_file_url = signed.signedUrl;
+                  }
+                } catch {}
+              }
+            }
+
+            const { payment_proofs: _ignored, ...bookingFields } = row;
+            return {
+              ...bookingFields,
+              payment_proof: latestProof,
+            } as Booking;
+          })
+        );
+        return enriched;
+      }
     } catch {}
   }
   const store = getLocalData();

@@ -1046,7 +1046,7 @@ export default function AdminDashboardPage() {
             {selectedBooking.client_notes && (
               <div className="p-4 rounded-xl bg-white border border-rose-200 text-xs">
                 <p className="text-zinc-600 font-medium">Commentaire du client :</p>
-                <p className="text-zinc-200 mt-1 italic">« {selectedBooking.client_notes} »</p>
+                <p className="text-zinc-700 mt-1 italic">« {selectedBooking.client_notes} »</p>
               </div>
             )}
 
@@ -1070,18 +1070,24 @@ export default function AdminDashboardPage() {
                   </div>
 
                   {/* Receipt Image / Link preview */}
-                  <div className="border border-rose-200 rounded-xl overflow-hidden bg-black p-2 text-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={selectedBooking.payment_proof.receipt_file_url}
-                      alt="Justificatif"
-                      className="max-h-72 mx-auto object-contain rounded-lg"
-                    />
+                  <div className="border border-rose-200 rounded-xl overflow-hidden bg-rose-50/30 p-3 text-center">
+                    {selectedBooking.payment_proof.receipt_file_url.toLowerCase().includes('.pdf') ? (
+                      <div className="py-6 text-xs text-zinc-600">
+                        Document PDF téléversé
+                      </div>
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={selectedBooking.payment_proof.receipt_file_url}
+                        alt="Justificatif"
+                        className="max-h-72 mx-auto object-contain rounded-lg"
+                      />
+                    )}
                     <a
                       href={selectedBooking.payment_proof.receipt_file_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center space-x-1 text-xs text-rose-600 hover:underline mt-2"
+                      className="inline-flex items-center space-x-1 text-xs text-rose-600 hover:underline mt-3 font-medium"
                     >
                       <span>Ouvrir l’original en grand</span>
                       <ExternalLink className="w-3 h-3" />
